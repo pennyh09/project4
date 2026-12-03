@@ -1,6 +1,7 @@
 #include "CircuitNetlist.h"
 #include <iostream>
-#include "YOUR_MAP_HERE.h"
+#include "Map.h"
+#include "VectorMap.h"
 #include <vector>
 #include <cstdint>
 
@@ -13,7 +14,7 @@ struct CCircuitNetlist::SImplementation{
         std::vector<SCircuitLocation> DLocations;
     };
 
-    YOUR_MAP_HERE<TCircuitName, std::size_t> DNameToIndex;
+    CVectorMap<TCircuitName, std::size_t> DNameToIndex;
     std::vector<SCircuit> DCircuits;
 
     std::size_t CircuitCount() const{
