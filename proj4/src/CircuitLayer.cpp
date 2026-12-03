@@ -1,6 +1,62 @@
 #include "CircuitLayer.h"
 #include <algorithm>
 
+static bool PointOnEdge(
+    const SCircuitLocation &point,
+    const SCircuitTraceEdge &edge) {
+
+    long long px = point.DX;
+    long long py = point.DY;
+
+    long long x1 = edge.DSource.DX;
+    long long y1 = edge.DSource.DY;
+
+    long long x2 = edge.DDestination.DX;
+    long long y2 = edge.DDestination.DY;
+
+    // Check whether the point lies on the same line.
+    long long cross =
+        (px - x1) * (y2 - y1) -
+        (py - y1) * (x2 - x1);
+
+    if (cross != 0) {
+        return false;
+    }
+
+    // Check whether the point is between the endpoints.
+    return px >= std::min(x1, x2) &&
+           px <= std::max(x1, x2) &&
+           py >= std::min(y1, y2) &&
+           py <= std::max(y1, y2);
+}
+
+static bool PinTouchesNetTrace(
+    const SCircuitLocation &pin,
+    const CCircuitNet &net) {
+
+    for (std::size_t i = 0; i < net.TraceCount(); i++) {
+        CCircuitTrace trace;
+
+        if (!net.Trace(i, trace)) {
+            continue;
+        }
+
+        CCircuitTrace expanded = trace.Elaborate();
+
+        for (std::size_t j = 0; j < expanded.EdgeCount(); j++) {
+            SCircuitTraceEdge edge;
+
+            if (expanded.Edge(j, edge) &&
+                PointOnEdge(pin, edge)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+
 static bool EdgesIntersect(
     const SCircuitTraceEdge &a,
     const SCircuitTraceEdge &b) {
@@ -181,6 +237,49 @@ bool CCircuitLayer::GetShortedNets(
             const CCircuitNet &netA = DImplementation->nets[i];
             const CCircuitNet &netB = DImplementation->nets[j];
             bool shorted = false;
+
+            for (std::size_t a = 0; a < netA.PinCount(); a++) {
+    SCircuitLocation pinA;
+
+    if (!netA.PinLocation(a, pinA)) {
+        continue;
+    }
+
+    if (PinTouchesNetTrace(pinA, netB)) {
+        shorted = true;
+        break;
+    }
+
+    for (std::size_t b = 0; b < netB.PinCount(); b++) {
+        SCircuitLocation pinB;
+
+        if (netB.PinLocation(b, pinB) && pinA == pinB) {
+            shorted = true;
+            break;
+        }
+    }
+
+    if (shorted) {
+        break;
+    }
+}
+
+if (!shorted) {
+    for (std::size_t b = 0; b < netB.PinCount(); b++) {
+        SCircuitLocation pinB;
+
+        if (!netB.PinLocation(b, pinB)) {
+            continue;
+        }
+
+        if (PinTouchesNetTrace(pinB, netA)) {
+            shorted = true;
+            break;
+        }
+    }
+}
+
+
 
             for (std::size_t a = 0; a < netA.TraceCount(); a++) {
                 CCircuitTrace traceA;
