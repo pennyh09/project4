@@ -1,11 +1,11 @@
 # Project X README
 
-Student 1: Partner1 Name (123456789)
+Student 1: Kristina Abdullina (924726033)
 
 Student 2: Partner2 Name (123456987)
 
 ## Project Status
-This the current status of the project ...
+TThe graph, mutable grid graph, circuit trace, and circuit net implementations were transferred from our Project 3 submission. The map implementation from Project 2 was reused for the CircuitNetlist. The Makefile was updated to support eight GoogleTest executables, three circuit board applications, HTML code coverage, and the removal of generated build files.
 
 ## Known Issues
 The project fails to function properly in ...
@@ -15,7 +15,7 @@ The project fails to function properly in ...
 * [Some other link](https://stackoverflow.com)
 
 ## Generative AI Use
-I used ChatGPT for Prompt 1, and ZZZZZ for Prompt 2....
+used to assist with transferring previous project file.
 
 ### Prompt 1
 How do I iterate over all characters in a string in C++17?
@@ -49,10 +49,27 @@ for (char c : bar) {
 ```
 
 ### Prompt 2
-My other prompt...
+I need help with transferring my code to Github for my partner
 
 ### Response 2
-The other response...
+git pull --rebase
+git push
+This will save your progress and allow your partner to access the transferred files.
 
 ### Changes 2
-The other changes made...
+I updated the Github so my partner is able to access the code
+
+### Prompt 3
+I have a terminal error zsh: command not found: all: in my makefile how do I fix it
+
+### Response 3
+The terminal error:
+zsh: command not found: all:
+happened because you entered a Makefile rule into the terminal instead of editing the Makefile itself. Nothing was damaged.
+ Fix the all rule
+1. Click anywhere inside your Makefile editor.
+2. Press Command + F.
+3. Search for:
+all: directories test coverage
+4. Replace that line inside the Makefile with:
+all: directories test coverage apps
