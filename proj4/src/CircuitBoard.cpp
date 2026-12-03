@@ -224,11 +224,16 @@ bool CCircuitBoard::MinimizeLayers() {
         bool merged = false;
 
         for (std::size_t j = i + 1; j < layers.size(); j++) {
+            if (!layers[i].CanMergeWith(layers[j])) {
+                    continue;
+            }
             CCircuitLayer candidate = layers[i];
             bool valid = true;
 
             // Attempt to move all nets from layer j into layer i.
             for (std::size_t k = 0; k < layers[j].NetCount(); k++) {
+                
+        
                 CCircuitNet net;
 
                 if (!layers[j].CircuitNet(k, net) ||
@@ -239,15 +244,6 @@ bool CCircuitBoard::MinimizeLayers() {
             }
 
             if (!valid) {
-                continue;
-            }
-
-            std::vector<std::pair<TCircuitName, TCircuitName>>
-                shortedNets;
-            std::vector<TCircuitName> brokenNets;
-
-            if (candidate.GetShortedNets(shortedNets) ||
-                candidate.GetBrokenNets(brokenNets)) {
                 continue;
             }
 

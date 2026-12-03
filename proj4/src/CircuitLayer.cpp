@@ -281,13 +281,14 @@ if (!shorted) {
 
 
 
-            for (std::size_t a = 0; a < netA.TraceCount(); a++) {
+            for (std::size_t a = 0; !shorted && a < netA.TraceCount(); a++) {
                 CCircuitTrace traceA;
 
                 if (!netA.Trace(a, traceA)) {
                     continue;
                 }
 
+                CCircuitTrace expandedA = traceA.Elaborate();
                 for (std::size_t b = 0; b < netB.TraceCount(); b++) {
                     CCircuitTrace traceB;
 
@@ -295,7 +296,6 @@ if (!shorted) {
                         continue;
                     }
 
-                CCircuitTrace expandedA = traceA.Elaborate();
                 CCircuitTrace expandedB = traceB.Elaborate();
 
         for (std::size_t x = 0; x < expandedA.EdgeCount(); x++) {
@@ -543,4 +543,45 @@ bool CCircuitLayer::GetBrokenNets(
     }
 
     return !nets.empty();
+}
+
+
+bool CCircuitLayer::CanMergeWith(const CCircuitLayer &other) const {
+
+    for (std::size_t i = 0; i < NetCount(); i++) {
+        CCircuitNet netA;
+
+        if (!CircuitNet(i, netA)) {
+            return false;
+        }
+
+        for (std::size_t j = 0; j < other.NetCount(); j++) {
+            CCircuitNet netB;
+
+            if (!other.CircuitNet(j, netB)) {
+                return false;
+            }
+
+            // Duplicate net names cannot be merged.
+            if (netA.Name() == netB.Name()) {
+                return false;
+            }
+
+            // Check only this pair of nets for shorts.
+            CCircuitLayer temporary;
+
+            if (!temporary.AddCircuitNet(netA, false) ||
+                !temporary.AddCircuitNet(netB, false)) {
+                return false;
+            }
+
+            std::vector<std::pair<TCircuitName, TCircuitName>> shortedNets;
+
+            if (temporary.GetShortedNets(shortedNets)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }

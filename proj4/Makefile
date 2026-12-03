@@ -19,6 +19,12 @@ COVERAGE_INFO_FILE  = $(TESTS_HTMLCOV_DIR)/lcov.info
 CXXFLAGS            = -O0 -std=c++20 -g -Wall -Wextra -fno-inline \
                       --coverage -MMD -MP -I$(INC_DIR) -I$(TESTS_SRC_DIR)
 LDFLAGS             = --coverage
+# Optimized build for performance measurements.
+RELEASE_OBJ_DIR = release/obj
+RELEASE_BIN_DIR = release/bin
+
+RELEASE_CXXFLAGS = -O2 -std=c++20 -DNDEBUG -Wall -Wextra \
+                   -MMD -MP -I$(INC_DIR) -I$(TESTS_SRC_DIR)
 LDLIBS = -lgmock -lgtest -lgtest_main -pthread
 
 ALL_DIRS            = $(BIN_DIR) $(OBJ_DIR) $(TESTS_BIN_DIR) $(TESTS_OBJ_DIR) \
@@ -129,8 +135,9 @@ coverage generate_coverage: test | $(TESTS_HTMLCOV_DIR)
 		--ignore-errors inconsistent,source 2> lcov.err; \
 		status=$$?; grep -v 'mismatched end line' lcov.err >&2 || true; \
 		rm -f lcov.err; exit $$status
-	$(LCOV) --remove $(COVERAGE_INFO_FILE) '/usr/*' '*/tests/src/*' \
-		--output-file $(COVERAGE_INFO_FILE)
+	lcov --remove $(COVERAGE_INFO_FILE) '/usr/*' '*/tests/src/*' \
+    --ignore-errors inconsistent \
+    --output-file $(COVERAGE_INFO_FILE)
 	$(GENHTML) $(COVERAGE_INFO_FILE) --output-directory $(TESTS_HTMLCOV_DIR)
 
 clean:
@@ -172,3 +179,23 @@ apps: $(APP_TARGETS)
 
 $(APP_TARGETS): $(BIN_DIR)/%: $(OBJ_DIR)/%.o $(APP_OBJECTS) | $(BIN_DIR)
 	$(CXX) $(LDFLAGS) $^ -pthread -o $@
+
+# Separate optimized objects and executables.
+RELEASE_CORE_OBJECTS = $(addprefix $(RELEASE_OBJ_DIR)/,$(addsuffix .o,$(CORE_NAMES)))
+RELEASE_APP_OBJECTS = $(RELEASE_CORE_OBJECTS) $(RELEASE_OBJ_DIR)/CircuitUtils.o
+RELEASE_APP_TARGETS = $(addprefix $(RELEASE_BIN_DIR)/,$(APP_NAMES))
+
+.PHONY: release
+
+release: $(RELEASE_APP_TARGETS)
+
+$(RELEASE_OBJ_DIR) $(RELEASE_BIN_DIR):
+	mkdir -p $@
+
+$(RELEASE_OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp | $(RELEASE_OBJ_DIR)
+	$(CXX) $(RELEASE_CXXFLAGS) -c $< -o $@
+
+$(RELEASE_APP_TARGETS): $(RELEASE_BIN_DIR)/%: $(RELEASE_OBJ_DIR)/%.o $(RELEASE_APP_OBJECTS) | $(RELEASE_BIN_DIR)
+	$(CXX) $^ -pthread -o $@
+
+-include $(wildcard $(RELEASE_OBJ_DIR)/*.d)

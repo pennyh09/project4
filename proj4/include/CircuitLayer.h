@@ -70,7 +70,11 @@ class CCircuitLayer{
         // Returns true if at least one net is broken.
         bool GetBrokenNets(std::vector<TCircuitName> &nets) const;
 
+        // Returns true if this layer can be combined with another
+        // without introducing shorts or duplicate net names.
+        bool CanMergeWith(const CCircuitLayer &other) const;
 };
+
 
 
 #endif
