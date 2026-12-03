@@ -367,11 +367,7 @@ bool CAdjacencyListGraph::BreadthFirstSearchWeighted(
 
     using TEntry = std::pair<double, TVertexID>;
 
-    std::priority_queue<
-        TEntry,
-        std::vector<TEntry>,
-        std::greater<TEntry>
-    > q;
+    std::vector<TEntry> q;
 
     std::vector<bool> visited(vertices.size(), false);
 
@@ -387,11 +383,19 @@ bool CAdjacencyListGraph::BreadthFirstSearchWeighted(
     std::vector<std::size_t> depth(vertices.size(), 0);
 
     distance[start] = 0;
-    q.push({0, start});
+    q.push_back({0, start});
 
     while (!q.empty()) {
-        TVertexID current = q.top().second;
-        q.pop();
+        std::size_t minIndex = 0;
+
+    for (std::size_t i = 1; i < q.size(); i++) {
+        if (q[i].first < q[minIndex].first) {
+            minIndex = i;
+        }
+    }
+
+    TVertexID current = q[minIndex].second;
+    q.erase(q.begin() + minIndex);
 
         if (visited[current]) {
             continue;
@@ -437,13 +441,105 @@ bool CAdjacencyListGraph::BreadthFirstSearchWeighted(
                 parent[neighbor] = current;
                 depth[neighbor] = depth[current] + 1;
 
-                q.push({newDistance, neighbor});
+                q.push_back({newDistance, neighbor});
             }
         }
     }
 
     return true;
 }
+
+bool CAdjacencyListGraph::BacktrackColor(
+    std::size_t index,
+    const std::vector<TVertexID>& activeVertices,
+    std::vector<bool>& assigned,
+    std::size_t maxcolors) noexcept {
+
+    if (index == activeVertices.size()) {
+        return true;
+    }
+
+    TVertexID id = activeVertices[index];
+
+    if (EdgeExists(id, id)) {
+        return false;
+    }
+
+    for (TVertexTag color = 0; color < maxcolors; color++) {
+
+        bool valid = true;
+
+        // Check neighboring vertices
+    for (TVertexID other = 0; other < vertices.size(); other++) {
+        if (!vertices[other].active || !assigned[other]) {
+            continue;
+        }
+
+        if ((EdgeExists(id, other) || EdgeExists(other, id)) &&
+            vertices[other].tag == color) {
+            valid = false;
+            break;
+            }
+    }
+
+        if (!valid) {
+            continue;
+        }
+
+        vertices[id].tag = color;
+        assigned[id] = true;
+
+        if (BacktrackColor(index + 1, activeVertices,
+                           assigned, maxcolors)) {
+            return true;
+        }
+
+        assigned[id] = false;
+    }
+
+    return false;
+}
+
+bool CAdjacencyListGraph::ColorVertices(
+    std::size_t maxcolors,
+    bool keepcurrent,
+    bool keepbest) noexcept {
+
+    if (maxcolors == 0) {
+        return activeCount == 0;
+    }
+
+    std::vector<TVertexID> activeVertices;
+    //id of vertices that still exists in the list 
+
+    std::vector<TVertexTag> originalTags;
+    //save the existing ids current tag, so we can restore when coloring fails
+
+    for(TVertexID  i = 0 ; i<vertices.size() ; i++){
+        if(vertices[i].active){
+            activeVertices.push_back(i);
+            originalTags.push_back(vertices[i].tag);
+        }
+    }
+    //add vertices to the vectors
+
+    std::vector<bool> assigned(vertices.size(), false);
+
+    bool success = BacktrackColor( 0, activeVertices, assigned, maxcolors);
+
+    if (!success) {
+        for (std::size_t i = 0; i < activeVertices.size(); i++) {
+            vertices[activeVertices[i]].tag = originalTags[i];
+        }
+    }
+
+return success;
+}
+
+
+    
+
+
 
 
 

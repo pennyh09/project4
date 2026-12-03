@@ -74,6 +74,18 @@ public:
         TVertexID start,
         const TTraversalFunction &callback) const noexcept override;
 
+    bool BacktrackColor(
+        std::size_t index,
+        const std::vector<TVertexID>& activeVertices,
+        std::vector<bool>& assigned,
+        std::size_t maxcolors)noexcept;
+
+        
+    bool ColorVertices(
+        std::size_t maxcolors,
+        bool keepcurrent = false,
+        bool keepbest = false) noexcept override;
+
     bool ForEach(
         const TTraversalFunction &callback) const noexcept override;
 };
