@@ -245,3 +245,203 @@ bool CCircuitLayer::GetShortedNets(
 
 return !nets.empty();
 }
+
+std::size_t CCircuitLayer::NetCount() const {
+    return DImplementation->nets.size();
+}
+
+bool CCircuitLayer::CircuitNet(
+    std::size_t index,
+    CCircuitNet &net) const {
+
+    if (index >= DImplementation->nets.size()) {
+        return false;
+    }
+
+    net = DImplementation->nets[index];
+    return true;
+}
+
+bool CCircuitLayer::CircuitNet(
+    const TCircuitName &name,
+    CCircuitNet &net) const {
+
+    for (const auto &existing : DImplementation->nets) {
+        if (existing.Name() == name) {
+            net = existing;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool CCircuitLayer::PinLocations(
+    const TCircuitName &name,
+    std::vector<SCircuitLocation> &locations) const {
+
+    for (const auto &net : DImplementation->nets) {
+        if (net.Name() == name) {
+            locations.clear();
+
+            for (std::size_t i = 0; i < net.PinCount(); i++) {
+                SCircuitLocation location;
+
+                if (!net.PinLocation(i, location)) {
+                    return false;
+                }
+
+                locations.push_back(location);
+            }
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool CCircuitLayer::AddPin(
+    const TCircuitName &name,
+    const SCircuitLocation &location) {
+
+    
+    for (const auto &net : DImplementation->nets) {
+        for (std::size_t i = 0; i < net.PinCount(); i++) {
+            SCircuitLocation existing;
+
+            if (net.PinLocation(i, existing) &&
+                existing.DX == location.DX &&
+                existing.DY == location.DY) {
+                return false;
+            }
+        }
+    }
+
+    
+    for (auto &net : DImplementation->nets) {
+        if (net.Name() == name) {
+            return net.AddPinLocation(location);
+        }
+    }
+
+    
+    CCircuitNet newNet;
+    newNet.Name(name);
+
+    if (!newNet.AddPinLocation(location)) {
+        return false;
+    }
+
+    DImplementation->nets.push_back(newNet);
+    return true;
+}
+
+bool CCircuitLayer::GetBrokenNets(
+    std::vector<TCircuitName> &nets) const {
+
+    nets.clear();
+
+    for (const auto &net : DImplementation->nets) {
+
+        if (net.PinCount() <= 1) {
+            continue;
+        }
+
+        std::vector<SCircuitLocation> reached;
+        SCircuitLocation first;
+
+        if (!net.PinLocation(0, first)) {
+            continue;
+        }
+
+        reached.push_back(first);
+
+     
+        std::vector<SCircuitTraceEdge> edges;
+
+        for (std::size_t i = 0; i < net.TraceCount(); i++) {
+            CCircuitTrace trace;
+
+            if (!net.Trace(i, trace)) {
+                continue;
+            }
+
+            CCircuitTrace expanded = trace.Elaborate();
+
+            for (std::size_t j = 0; j < expanded.EdgeCount(); j++) {
+                SCircuitTraceEdge edge;
+
+                if (expanded.Edge(j, edge)) {
+                    edges.push_back(edge);
+                }
+            }
+        }
+
+        
+        for (std::size_t i = 0; i < reached.size(); i++) {
+
+            for (const auto &edge : edges) {
+
+                SCircuitLocation next;
+                bool connected = false;
+
+                if (edge.DSource == reached[i]) {
+                    next = edge.DDestination;
+                    connected = true;
+                }
+                else if (edge.DDestination == reached[i]) {
+                    next = edge.DSource;
+                    connected = true;
+                }
+
+                if (!connected) {
+                    continue;
+                }
+
+                bool alreadyReached = false;
+
+                for (const auto &location : reached) {
+                    if (location == next) {
+                        alreadyReached = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyReached) {
+                    reached.push_back(next);
+                }
+            }
+        }
+
+        bool broken = false;
+
+        for (std::size_t i = 0; i < net.PinCount(); i++) {
+            SCircuitLocation pin;
+
+            if (!net.PinLocation(i, pin)) {
+                continue;
+            }
+
+            bool found = false;
+
+            for (const auto &location : reached) {
+                if (location == pin) {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                broken = true;
+                break;
+            }
+        }
+
+        if (broken) {
+            nets.push_back(net.Name());
+        }
+    }
+
+    return !nets.empty();
+}
