@@ -208,8 +208,7 @@ bool CCircuitBoard::CreateLayerNets() {
 }
 
 
-// Combine layers whenever doing so does not create shorts
-// or broken connections.
+
 bool CCircuitBoard::MinimizeLayers() {
 
     auto &layers = DImplemenetation->layers;
@@ -218,22 +217,37 @@ bool CCircuitBoard::MinimizeLayers() {
         return false;
     }
 
+    std::size_t count = layers.size();
+
+    std::vector<std::vector<bool>> compatible(
+        count, std::vector<bool>(count, true));
+
+
+    for (std::size_t i = 0; i < count; i++) {
+        for (std::size_t j = i + 1; j < count; j++) {
+            bool canMerge = layers[i].CanMergeWith(layers[j]);
+
+            compatible[i][j] = canMerge;
+            compatible[j][i] = canMerge;
+        }
+    }
+
     std::size_t i = 0;
 
     while (i < layers.size()) {
         bool merged = false;
 
         for (std::size_t j = i + 1; j < layers.size(); j++) {
-            if (!layers[i].CanMergeWith(layers[j])) {
-                    continue;
+
+     
+            if (!compatible[i][j]) {
+                continue;
             }
+
             CCircuitLayer candidate = layers[i];
             bool valid = true;
 
-            // Attempt to move all nets from layer j into layer i.
             for (std::size_t k = 0; k < layers[j].NetCount(); k++) {
-                
-        
                 CCircuitNet net;
 
                 if (!layers[j].CircuitNet(k, net) ||
@@ -247,9 +261,29 @@ bool CCircuitBoard::MinimizeLayers() {
                 continue;
             }
 
-            // Commit a successful merge.
+ 
+            for (std::size_t k = 0; k < layers.size(); k++) {
+                if (k == i || k == j) {
+                    continue;
+                }
+
+                bool canMerge =
+                    compatible[i][k] && compatible[j][k];
+
+                compatible[i][k] = canMerge;
+                compatible[k][i] = canMerge;
+            }
+
+            
             layers[i] = std::move(candidate);
             layers.erase(layers.begin() + j);
+
+            
+            compatible.erase(compatible.begin() + j);
+
+            for (auto &row : compatible) {
+                row.erase(row.begin() + j);
+            }
 
             merged = true;
             break;
@@ -262,6 +296,7 @@ bool CCircuitBoard::MinimizeLayers() {
 
     return true;
 }
+
 
 
 // Try alternative L-shaped routes so that more nets

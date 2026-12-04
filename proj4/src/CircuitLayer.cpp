@@ -61,7 +61,7 @@ static bool EdgesIntersect(
     const SCircuitTraceEdge &a,
     const SCircuitTraceEdge &b) {
 
-    // Case 1: The edges share an endpoint
+    
     if (a.DSource == b.DSource ||
         a.DSource == b.DDestination ||
         a.DDestination == b.DSource ||
@@ -69,7 +69,7 @@ static bool EdgesIntersect(
         return true;
     }
 
-    // Case 2: Both edges are diagonal
+    
     bool diagonalA =
         a.DSource.DX != a.DDestination.DX &&
         a.DSource.DY != a.DDestination.DY;
@@ -95,6 +95,86 @@ static bool EdgesIntersect(
 
     return sameSquare;
 }
+
+
+static bool NetsConflict(
+    const CCircuitNet &netA,
+    const CCircuitNet &netB) {
+
+    // Check for pin-to-pin and pin-to-trace conflicts.
+    for (std::size_t a = 0; a < netA.PinCount(); a++) {
+        SCircuitLocation pinA;
+
+        if (!netA.PinLocation(a, pinA)) {
+            continue;
+        }
+
+        if (PinTouchesNetTrace(pinA, netB)) {
+            return true;
+        }
+
+        for (std::size_t b = 0; b < netB.PinCount(); b++) {
+            SCircuitLocation pinB;
+
+            if (netB.PinLocation(b, pinB) && pinA == pinB) {
+                return true;
+            }
+        }
+    }
+
+    for (std::size_t b = 0; b < netB.PinCount(); b++) {
+        SCircuitLocation pinB;
+
+        if (netB.PinLocation(b, pinB) &&
+            PinTouchesNetTrace(pinB, netA)) {
+            return true;
+        }
+    }
+
+    // Check trace-to-trace conflicts.
+    for (std::size_t a = 0; a < netA.TraceCount(); a++) {
+        CCircuitTrace traceA;
+
+        if (!netA.Trace(a, traceA)) {
+            continue;
+        }
+
+        CCircuitTrace expandedA = traceA.Elaborate();
+
+        for (std::size_t b = 0; b < netB.TraceCount(); b++) {
+            CCircuitTrace traceB;
+
+            if (!netB.Trace(b, traceB)) {
+                continue;
+            }
+
+            CCircuitTrace expandedB = traceB.Elaborate();
+
+            for (std::size_t x = 0; x < expandedA.EdgeCount(); x++) {
+                SCircuitTraceEdge edgeA;
+
+                if (!expandedA.Edge(x, edgeA)) {
+                    continue;
+                }
+
+                for (std::size_t y = 0; y < expandedB.EdgeCount(); y++) {
+                    SCircuitTraceEdge edgeB;
+
+                    if (expandedB.Edge(y, edgeB) &&
+                        EdgesIntersect(edgeA, edgeB)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+
+
+
 
 struct CCircuitLayer::SImplementation {
     std::vector<CCircuitNet> nets;
@@ -546,7 +626,9 @@ bool CCircuitLayer::GetBrokenNets(
 }
 
 
-bool CCircuitLayer::CanMergeWith(const CCircuitLayer &other) const {
+
+bool CCircuitLayer::CanMergeWith(
+    const CCircuitLayer &other) const {
 
     for (std::size_t i = 0; i < NetCount(); i++) {
         CCircuitNet netA;
@@ -562,22 +644,11 @@ bool CCircuitLayer::CanMergeWith(const CCircuitLayer &other) const {
                 return false;
             }
 
-            // Duplicate net names cannot be merged.
             if (netA.Name() == netB.Name()) {
                 return false;
             }
 
-            // Check only this pair of nets for shorts.
-            CCircuitLayer temporary;
-
-            if (!temporary.AddCircuitNet(netA, false) ||
-                !temporary.AddCircuitNet(netB, false)) {
-                return false;
-            }
-
-            std::vector<std::pair<TCircuitName, TCircuitName>> shortedNets;
-
-            if (temporary.GetShortedNets(shortedNets)) {
+            if (NetsConflict(netA, netB)) {
                 return false;
             }
         }
